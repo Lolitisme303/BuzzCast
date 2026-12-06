@@ -50,6 +50,56 @@ function startPinging() {
   const send = () => {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: "ping", t: Date.now() }));
+    // ── Gamepad support (Nintendo Switch, 3DS) ────────────────
+const GAMEPAD_BUTTON_MAP = {
+  0: "buzzer",   // A / Cross
+  1: "blue",     // B / Circle
+  2: "orange",   // X / Square
+  3: "green",    // Y / Triangle
+  4: "yellow",   // L1 / L
+  5: "buzzer",   // R1 / R (optional extra)
+};
+
+let gamepadIndex = null;
+
+function pollGamepad() {
+  if (gamepadIndex === null) {
+    const pads = navigator.getGamepads?.() || [];
+    for (const pad of pads) {
+      if (pad && pad.connected) {
+        gamepadIndex = pad.index;
+        break;
+      }
+    }
+  }
+
+  if (gamepadIndex !== null) {
+    const pad = navigator.getGamepads()[gamepadIndex];
+    if (!pad) {
+      gamepadIndex = null;
+    } else {
+      for (const [buttonIndex, buzzButton] of Object.entries(GAMEPAD_BUTTON_MAP)) {
+        const btn = pad.buttons[buttonIndex];
+        if (btn?.pressed) {
+          // Find the DOM element that represents this button.
+          const el = document.querySelector(`[data-button="${buzzButton}"]`);
+          if (el) {
+            press(buzzButton, el);
+            // Release after a short delay to emulate a tap.
+            setTimeout(() => release(el), 80);
+          }
+        }
+      }
+    }
+  }
+
+  requestAnimationFrame(pollGamepad);
+}
+
+// Start polling as soon as the controller page is ready.
+if (navigator.getGamepads) {
+  pollGamepad();
+}
     }
   };
   send();
